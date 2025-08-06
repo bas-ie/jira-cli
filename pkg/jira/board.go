@@ -17,13 +17,54 @@ const (
 // BoardResult holds response from /board endpoint.
 type BoardResult struct {
 	MaxResults int      `json:"maxResults"`
+	StartAt    int      `json:"startAt"`
 	Total      int      `json:"total"`
+	IsLast     bool     `json:"isLast"`
 	Boards     []*Board `json:"values"`
 }
 
 // Boards gets all boards of a given type in a project.
 func (c *Client) Boards(project, boardType string) (*BoardResult, error) {
-	path := fmt.Sprintf("/board?projectKeyOrId=%s", project)
+	var allBoards []*Board
+	startAt := 0
+	maxResults := 50
+	var totalCount int
+	
+	for {
+		path := fmt.Sprintf("/board?project=%s&startAt=%d&maxResults=%d", 
+			project, startAt, maxResults)
+		if boardType != "" {
+			path += fmt.Sprintf("&type=%s", boardType)
+		}
+
+		result, err := c.board(path)
+		if err != nil {
+			return nil, err
+		}
+
+		allBoards = append(allBoards, result.Boards...)
+		totalCount = result.Total
+
+		if result.IsLast || len(result.Boards) < maxResults {
+			break
+		}
+
+		startAt += len(result.Boards)
+	}
+	
+	return &BoardResult{
+		MaxResults: len(allBoards),
+		StartAt:    0,
+		Total:      totalCount,
+		IsLast:     true,
+		Boards:     allBoards,
+	}, nil
+}
+
+// BoardsPaginated gets a single page of boards.
+func (c *Client) BoardsPaginated(project, boardType string, startAt, maxResults int) (*BoardResult, error) {
+	path := fmt.Sprintf("/board?project=%s&startAt=%d&maxResults=%d", 
+		project, startAt, maxResults)
 	if boardType != "" {
 		path += fmt.Sprintf("&type=%s", boardType)
 	}
@@ -33,7 +74,7 @@ func (c *Client) Boards(project, boardType string) (*BoardResult, error) {
 
 // BoardSearch fetches boards with the given name in a project.
 func (c *Client) BoardSearch(project, name string) (*BoardResult, error) {
-	path := fmt.Sprintf("/board?projectKeyOrId=%s&name=%s", project, name)
+	path := fmt.Sprintf("/board?project=%s&name=%s", project, name)
 
 	return c.board(path)
 }

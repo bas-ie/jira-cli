@@ -17,13 +17,15 @@ func TestBoards(t *testing.T) {
 
 		qs := r.URL.Query()
 
-		switch qs.Get("projectKeyOrId") {
+		switch qs.Get("project") {
 		case "BAD":
 			w.WriteHeader(400)
 		case "TEST":
 			assert.Equal(t, url.Values{
-				"projectKeyOrId": []string{"TEST"},
-				"type":           []string{"scrum"},
+				"project":    []string{"TEST"},
+				"type":       []string{"scrum"},
+				"startAt":    []string{"0"},
+				"maxResults": []string{"50"},
 			}, qs)
 
 			resp, err := os.ReadFile("./testdata/boards.json")
@@ -34,8 +36,8 @@ func TestBoards(t *testing.T) {
 			_, _ = w.Write(resp)
 		case "SEARCH":
 			assert.Equal(t, url.Values{
-				"projectKeyOrId": []string{"SEARCH"},
-				"name":           []string{"board"},
+				"project": []string{"SEARCH"},
+				"name":    []string{"board"},
 			}, qs)
 
 			resp, err := os.ReadFile("./testdata/boards.json")
@@ -60,8 +62,10 @@ func TestBoards(t *testing.T) {
 	assert.NoError(t, err)
 
 	expected := &BoardResult{
-		MaxResults: 50,
+		MaxResults: 2,
+		StartAt:    0,
 		Total:      2,
+		IsLast:     true,
 		Boards: []*Board{
 			{
 				ID:   1,
@@ -79,5 +83,24 @@ func TestBoards(t *testing.T) {
 
 	actual, err = client.BoardSearch("SEARCH", "board")
 	assert.NoError(t, err)
-	assert.Equal(t, expected, actual)
+	
+	expectedSearch := &BoardResult{
+		MaxResults: 50,
+		StartAt:    0,
+		Total:      2,
+		IsLast:     true,
+		Boards: []*Board{
+			{
+				ID:   1,
+				Name: "Board 1",
+				Type: "scrum",
+			},
+			{
+				ID:   2,
+				Name: "Board 2",
+				Type: "scrum",
+			},
+		},
+	}
+	assert.Equal(t, expectedSearch, actual)
 }
